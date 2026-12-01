@@ -57,8 +57,12 @@ Launch: `uft-migrate-gui` (GUI) and `uft-migrate` (CLI).
 **TC-03 — GUI launch and state persistence**
 1. Launch the GUI.
 2. PASS: the bottom-left corner of the dark panel on the left reads
-   *Version* and the `ProductVersion` in `<install folder>\VERSION.txt`, with
-   nothing after the number (no *· development copy*), and on the line under
+   *Version* and the `BuildLabel` in `<install folder>\VERSION.txt`, never
+   followed by *· development copy*. For a release, `BuildLabel` is the
+   `ProductVersion` and the corner shows the number alone. A build that is
+   not a release shows its label, then its `BuildKind`: *Version
+   1.6.0-dev.53 · local build* or *· test build*. A label too long for the
+   panel shows without the kind. On the line under
    it the edition: *Free edition · up to 100 tests*, or *Licensed to* and the
    licensee of the installed license. Both stay there on every step.
 3. On Step 2 choose **Upgrade ALM Project**; on Step 3 fill
@@ -834,7 +838,9 @@ switch refuses this step otherwise.
    whether to save them to a SEPARATE file; answer **No**. With neither, no
    question appears. **Collect Diagnostics…** reads *Collecting…* while it
    runs, then *Diagnostics Saved* names
-   `out\_support\UFTPhoenix-diagnostics-<version>-<time>.zip` and its size,
+   `out\_support\UFTPhoenix-diagnostics-<build>-<time>.zip` (`<build>` as
+   the version line shows it: *1.6.0*, or a label such as *1.6.0-dev.53*)
+   and its size,
    says nothing was sent, and the folder opens.
 4. Open the folder beside the zip.
 5. PASS: it holds `README.txt`, `MANIFEST.json`, `TRIAGE.md`, `environment\`,

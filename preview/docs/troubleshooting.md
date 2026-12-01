@@ -1105,6 +1105,28 @@ bundle records it already, in the zip's name, `README.txt` and
 (`alm_aom_work\`) and lacks the process logs, the environment and Windows'
 crash reports. Collect diagnostics instead (below).
 
+**Which build is installed.** Every build made between two releases has the
+same version number, so the number alone does not tell two of them apart. An
+installed build that is not a release shows its build label instead, such as
+*Version 1.6.0-dev.53 · local build*; a release shows the number alone. To
+check which build an install holds, open `<install folder>\VERSION.txt` (by
+default `C:\Program Files (x86)\Merito\Phoenix for UFT\VERSION.txt`; a
+machine that had 1.1 to 1.4 in the default folder keeps
+`C:\Program Files (x86)\Merito\UFT Phoenix\VERSION.txt`; see
+[install.md](install.md), *Install*, step 4):
+
+- `BuildLabel` is the label the version line shows, and `BuildKind` says
+  `local`, `test` or `release`.
+- `GitCommit` names the exact commit the build was made from, and `BuildDate`
+  when (UTC).
+- `ProductVersion` is the version number. It is the same for every build
+  between two releases.
+
+A `VERSION.txt` without `BuildLabel` comes from a build made before the label
+existed: its version line shows the number alone, and only `GitCommit` tells
+builds apart. After you install another build, check `GitCommit` or
+`BuildLabel` again to confirm the new one took.
+
 ## Collect diagnostics for Merito support
 
 Phoenix keeps its diagnostics logs all the time: there is nothing to switch
@@ -1180,7 +1202,9 @@ journal, logs and results that a bundle takes from the run folder, and
 can be gigabytes.
 
 **Where it is saved.** In the output folder:
-`out\_support\UFTPhoenix-diagnostics-<version>-<time>.zip`, beside a folder of
+`out\_support\UFTPhoenix-diagnostics-<build>-<time>.zip`, where `<build>` is
+the version number of a release (`1.6.0`) or the build label of any other
+build (`1.6.0-dev.53`), beside a folder of
 the same name that holds the same files unzipped, so you can read every file
 before you send it; `MANIFEST.json` lists each file with its SHA-256 hash. The
 Start Menu shortcut uses the `out\` folder of your profile,

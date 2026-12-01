@@ -54,7 +54,10 @@ field of its own.
   that nothing was sent, names the separate file when you made one — or, when
   you answered **Yes** and it could not be written, says why — and opens the
   folder. The folder beside the zip holds the same files unzipped, so you
-  can read them before you send the zip. **Diagnostics Not Collected** gives
+  can read them before you send the zip. The zip's name carries the build
+  the version line names (`UFTPhoenix-diagnostics-1.6.0-dev.53-<time>.zip`
+  for a local build, `…-1.6.0-<time>.zip` for the 1.6.0 release; see *The
+  version line* below). **Diagnostics Not Collected** gives
   the collector's reason, which names the rule that stopped it, never a value.
 
 Nothing is sent anywhere: you send the zip yourself. What a bundle holds, and
@@ -74,9 +77,9 @@ same *Diagnostics Saved*.
 ## The version line
 
 The bottom-left corner of the dark panel on the left, the one that lists the
-steps, names the version of Phoenix you are running and its edition, on two
-lines. The first reads *Version* and the version number, the same number
-`uft-migrate --version` prints. The second names the edition: *Free edition ·
+steps, names the build of Phoenix you are running and its edition, on two
+lines. The first reads *Version* and the version number, or the build label
+below, the same number or label `uft-migrate --version` prints. The second names the edition: *Free edition ·
 up to 100 tests*, or, with a license installed, *Licensed to* and the
 organization the license names, then its limit — *Licensed to Contoso Ltd ·
 up to 500 tests*, or *· no test limit* (a long name is cut short). A license
@@ -99,7 +102,29 @@ Upgrade ALM Project workflow the line names the edition for the project you
 chose: a license that names other ALM projects leaves it reading *Free
 edition · up to 100 tests*.
 
-On an installed copy the first line is the number alone. A first line that
+On an installed release the first line is the number alone: *Version 1.6.0*.
+Every build made between two releases has the same number, so an installed
+build that is not a release shows its build label instead, then what kind of
+build it is:
+
+- *Version 1.6.0-dev.53 · local build*: built on a developer's PC.
+- *Version 1.6.0-dev.53 · test build*: built by the pipeline for a merge
+  request.
+
+The label says which build of the version it is. *-dev.53* is a build of the
+coming 1.6.0, 53 commits after the last release. *+dev.4* (as in
+*1.5.2+dev.4*) is a build 4 commits after release 1.5.2. *.dirty* at the end
+means the build had changes that were not committed. A label such as
+*1.6.0-dev+7c51473* names the commit instead of a count. A line too long for
+the panel leaves out the kind; the label still shows. Two builds made on
+different branches can carry the same label, so resting the pointer on the
+line shows the label, the kind and the commit the build was made from, such
+as *Version 1.6.0-dev.53 · local build · commit 7c51473*;
+`uft-migrate --version` prints the commit too. Installers that Merito sends
+you are releases. Quote the whole line, and the commit, when you contact
+Merito support.
+
+A first line that
 ends *· development copy* means this console is not running from an installed
 package — from a copy of the source code, for example — so the number names
 the last build, not necessarily the code that is running. Say so when you
