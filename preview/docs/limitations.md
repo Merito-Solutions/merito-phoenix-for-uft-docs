@@ -132,6 +132,16 @@ with structured flow (`If`, `Do … Loop`, `Exit Do/For/Sub`), replace
 and replace a class with Functions and Subs in a function library associated
 with the test.
 
+The filesystem scan also runs post-conversion validation's other check on that
+dry conversion: a UFT method the converted Python names without calling is a
+`converted-output-uncalled-method` blocker on its source line, because the run
+would fail validation over it. And it runs the conversion's own pre-build
+checks with the run's settings: a test the conversion would refuse (for
+example an occupied destination under Overwrite Policy `fail`) is a
+`conversion-refused` blocker in the conversion's words. What the scan cannot
+foresee is a failure of UFT itself during the build (a crash, a license or COM
+error) and a destination that appears between the analysis and the run.
+
 **`LoadFunctionLibrary` is a filesystem-scan blocker.** Conversion converts
 only the function libraries associated with the test (its Resources
 settings); a library loaded at run time with `LoadFunctionLibrary` is never
@@ -1188,6 +1198,17 @@ The same 81 tests, the same host, final runs: the VBScript originals took
 979 s, the converted tests 1,076 s on UFT 26.1 and 1,149 s on UFT 26.3. Most of
 the difference from VBScript is the process-scanning helper above. On short
 tests UFT 26.3 adds about 0.6 s per test over 26.1; the cause is not isolated.
+
+### UFT's Debug run mode slows converted tests far more than VBScript ones
+
+UFT's run mode (Tools > Options > GUI Testing > Test Runs) costs a Python test
+for every line it executes, and Debug mode costs the most. Measured on UFT 26.1
+with one framework-style SAP/Web test, the same host and the same day
+(P4UFT-44): the VBScript original ran in 108 s in Debug mode and 57 s in Fast
+mode; the converted test ran in **876 s** in Debug mode and **80 s** in Fast
+mode. Every step passed in all four runs. The converted helpers that only
+build strings or ranges took up to 1.8 s a call in Debug mode. Run converted
+tests in Fast mode, and keep Debug mode for debugging.
 
 ### A failing step ends the action
 

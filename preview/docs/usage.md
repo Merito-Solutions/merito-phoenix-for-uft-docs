@@ -592,6 +592,20 @@ copies under its output root; a conversion in place takes converted copies
 under its source folders for source tests, and counts them. The Migration
 Console passes Step 4's Convert Mode to its analysis.
 
+Give `scan` the `--overwrite-policy` the conversion will use, too. The analysis
+makes the conversion's own pre-build checks with it and reports each test the
+conversion would refuse as a `conversion-refused` blocker, in the conversion's
+words: under `fail`, a destination that already holds files is one. Without
+the option, the analysis uses the configured policy (`fail` by default), as a
+`run` with the same configuration would. The Migration Console passes its
+Overwrite Policy to the analysis, so changing the policy asks for a new
+analysis.
+
+After converting, `run` validates only what it wrote: the converted tests of
+this run and the function-library folders. Other files under the Output Root,
+such as tests converted by an earlier run, are not checked and cannot fail the
+run. `uft-migrate validate` still checks the whole tree you give it.
+
 `--vbs-preservation-mode python-only|comment-block|interleave` controls how
 much original VBScript rides along in converted files (`interleave` is ideal
 for review phases).

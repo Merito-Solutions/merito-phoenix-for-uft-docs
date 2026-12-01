@@ -138,6 +138,31 @@ and its lines) and the source line. Python reports one error at a time, so the
 scan names the first refused line in each script: fix it and re-run the
 analysis to see the next.
 
+**5b. `converted-output-uncalled-method` (filesystem scan)**
+After converting, a run validates the converted Python and fails when it finds a
+UFT method that the code names without calling (`obj.Click` instead of
+`obj.Click()`): the converted test would skip that step. Since 1.6.0 the scan
+runs the same check on its own dry conversion, so a script that validation
+would fail is a blocker here first, on the source line it comes from. Write the
+call with its arguments in parentheses, or with `Call`, in the VBScript source,
+or report the script; then re-run the analysis. Text inside strings and comments
+is never a call: a `SectionStart "...", "WebEdit.Set on ..."` description is
+not a finding.
+
+**5c. `conversion-refused` (filesystem scan)**
+The conversion would refuse this test before building it, for a reason in the
+run's settings or the layout of the folders: with Overwrite Policy `fail`, a
+destination that already holds files; an Output Root that is the reports
+folder, a run folder or the source test itself; two tests that would be written
+to the same folder, or one inside another; a destination that already holds a
+different VBScript test. The scan makes the conversion's own checks with the
+run's settings (the Migration Console passes its Overwrite Policy and Convert
+Mode to the analysis) and gives the conversion's own words. Change what the
+reason names, then re-run the analysis. With Overwrite Policy `fail`, a test
+you have converted before is refused until you delete or move its converted
+folder, or choose `backup` (the earlier output is kept as `<name>.bak`) or
+`overwrite`.
+
 **5a. `runtime-function-library` (filesystem scan)**
 A script loads a function library at run time with `LoadFunctionLibrary`.
 Conversion converts only the libraries associated with the test, so this one
