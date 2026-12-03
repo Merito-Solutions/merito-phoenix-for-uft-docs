@@ -458,7 +458,10 @@ the local test's action or test-level parameter definitions`, and
 emit a third, distinct blocker when the harvest itself fails — `Parameter()
 referenced by [...] but harvesting definitions from the legacy/local test
 failed: <error>` — which is a retryable tooling failure, not a remediation
-item in your test.
+item in your test. A filesystem conversion refuses such a test at every
+strictness, and its analysis reports it beforehand as `conversion-refused`; on
+an ALM conversion `--allow-blockers` overrides it like the blockers above, and
+the test is then built without those definitions.
 
 `--allow-blockers` (CLI-only — the GUI checkbox was removed; the GUI flow is
 fail-closed, with Step 5 parking for deferrals) uploads anyway and records the

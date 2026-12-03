@@ -30,20 +30,36 @@ shared library `PhoenixVBRuntime.pfl` where needed:
   parameters, because the write does NOT propagate to the caller in Python
 - **With blocks**: expanded onto a bound target variable, nesting supported
 - **Error handling**: On Error Resume Next / GoTo 0 with per-statement guards
-  and a faithful `Err` object (Number/Description/Source/Clear/Raise)
+  and a faithful `Err` object (Number/Description/Source/Clear/Raise); an
+  error in a block head's expression (If, ElseIf, Case, Do, While, Loop, For,
+  For Each, Select Case) continues where VBScript continues (see
+  limitations.md, *Statement shapes the conversion reads as VBScript does*)
 - **Operators**: `^`, `\`, `Mod`, `&`, `<>`, `Is`, And/Or/Not/Xor (Xor exact,
   integers included); Eqv/Imp with boolean semantics (warning emitted; mixing
   either with a top-level `&` is refused — see blockers below)
-- **Intrinsic functions** (~70): string (Left, Right, Mid, Len, Trim/LTrim/
+- **Intrinsic functions**: every function of the VBScript 5.8 language
+  reference, in any casing, except the six refused ones listed under
+  [limitations.md](limitations.md) (ChrB, LeftB, MidB, RightB, LoadPicture,
+  SetLocale) and `Execute`/`Eval`: string (Left, Right, Mid, Len, Trim/LTrim/
   RTrim, UCase, LCase, Replace, Split, Join, InStr, InStrRev, StrReverse,
-  String, Space, Chr, Asc, StrComp), conversion (CInt, CLng, CDbl, CSng, CStr,
-  CBool, CByte, CCur, CDate, Hex, Oct), type checks (IsEmpty, IsNull,
-  IsNumeric, IsObject, IsArray, IsDate, TypeName, VarType — approximated, see
-  below), date/time (Now, Date, Time, Timer, DateAdd, DateDiff, DatePart,
-  DateSerial, TimeSerial, Year…Second, Weekday, WeekdayName, MonthName,
-  FormatDateTime), math (Abs, Int, Fix, Rnd, Randomize, Round, Sgn, Sqr),
-  arrays and misc (Array, Filter, UBound, LBound, ReDim [Preserve],
-  FormatNumber, FormatCurrency, FormatPercent)
+  String, Space, Chr, ChrW, Asc, AscW, AscB, LenB, InStrB, StrComp, Escape,
+  Unescape), conversion (CInt, CLng, CDbl, CSng, CStr, CBool, CByte, CCur,
+  CDate, Hex, Oct), type checks (IsEmpty, IsNull, IsNumeric, IsObject, IsArray,
+  IsDate, TypeName, VarType — approximated, see below), date/time (Now, Date,
+  Time, Timer, DateAdd, DateDiff, DatePart, DateSerial, DateValue, TimeSerial,
+  TimeValue, Year…Second, Weekday, WeekdayName, MonthName, FormatDateTime),
+  math (Abs, Int, Fix, Rnd, Randomize, Round, Sgn, Sqr, Log, Exp, Sin, Cos,
+  Tan, Atn), arrays and misc (Array, Filter, UBound, LBound, ReDim
+  [Preserve], FormatNumber, FormatCurrency, FormatPercent, RGB, GetRef,
+  GetLocale, ScriptEngine and its version functions). Conversions and
+  formats (CStr, CDbl, CLng, CInt, IsNumeric, Round, FormatNumber,
+  FormatCurrency, FormatPercent, FormatDateTime, MonthName, WeekdayName) go
+  through the same Windows OLE functions VBScript uses, so they follow the
+  machine's regional settings as the source did
+- **Named constants**: all 85 of VBScript 5.8 (vbCrLf, vbYes, vbObjectError,
+  vbShortDate, vbBinaryCompare, the VarType, color and MsgBox constants, …),
+  written as their values; a variable the script declares under a constant's
+  name keeps its own value, as in VBScript
 - **COM**: CreateObject/GetObject via a case-insensitive dispatch wrapper;
   FileSystemObject and TextStream convert through the same wrapper, with the
   restrictions listed in [limitations.md](limitations.md) (note that
@@ -182,9 +198,9 @@ shared library `PhoenixVBRuntime.pfl` where needed:
 - `Execute` / `Eval` / `ExecuteGlobal` used as a **statement** (dynamic code),
   with or without parentheses, and with or without a `Call` prefix —
   `Call Execute(…)`, `Call Eval(…)` and `Call ExecuteGlobal(…)` are refused
-  the same way. `ExecuteGlobal` is classified exactly like `Execute`. The one
-  form that escapes is `Eval` inside an expression (`x = Eval(…)`), which the
-  converter reads as an ordinary function call — see the scan errors below.
+  the same way. `ExecuteGlobal` is classified exactly like `Execute`. `Eval`
+  inside an expression (`x = Eval(…)`, `If Eval(…) Then`) is refused the same
+  way, as the dynamic-code construct `eval` on its line.
 - `ExecuteFile` — **any** use, whether or not the library is linked. The
   statement itself fails closed; linking the library does not clear it. Link
   the library to the test (an ALM Test Resource for ALM conversion, the test's
@@ -272,9 +288,8 @@ the rest by hand before converting (see [limitations.md](limitations.md)):
   review the flagged line, and rewrite the value (for example drop the leading
   `\s*`) if you need the scan verdict to clear.
 - `Eval` inside an expression (`x = Eval("…")`) — raised by the dynamic-code
-  detector. The converter emits a bare `Eval(...)` call that compiles and
-  raises `NameError` at run time; port it to explicit dispatch before
-  converting.
+  detector, and the converter refuses it too (see *Not converted* above);
+  port it to explicit dispatch before converting.
 - `ExecuteGlobal` — also raised by the dynamic-code detector, and the converter
   blocks it too: as a statement, with or without parentheses and with or
   without a `Call` prefix, it is classified exactly like `Execute` and fails

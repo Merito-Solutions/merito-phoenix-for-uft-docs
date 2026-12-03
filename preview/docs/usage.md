@@ -94,7 +94,10 @@ open from the new folder, so read the details in the original run folder.
 `--threads` · `--emit-dependency-graph` ·
 `--run-id` · `--resume` · `--failed-only`
 
-`--report-format both` emits JSON, Markdown, and HTML artifacts.
+`--report-format both` emits JSON, Markdown, and HTML artifacts. The JSON
+reports (`scan_report.json`, `convert_report.json`, `validation_report.json`,
+`executive_summary.json`) are written at every format; `md` and `html` choose
+the human-readable renderings beside them.
 `--max-errors` is inert: it is accepted for compatibility and stops nothing.
 
 If `--config` is not given, Phoenix loads `uft-migrate.json` (or
@@ -107,9 +110,31 @@ the folder it was launched from — for the Start Menu shortcut, your user
 profile folder. Rename or remove a stray file there to get the defaults.
 
 `--resume` continues an **interrupted** run with the same run id and otherwise
-the same command line. It is accepted only while that run's checkpoint is still
+the same command line. On the filesystem workflow the options that do not
+change the analysis's verdict may differ: `--threads`, `--max-errors`,
+`--report-format`, `--verbose`, `--emit-dependency-graph`,
+`--check-python-prereqs`, `--parallel` and `--analysis-depth`. Reports of the
+phases the resumed run reuses stay as the interrupted run wrote them. When an
+option the verdict reads differs (`--strictness`, say), the refusal names it;
+resume with the value the run started with. It is accepted only while that run's checkpoint is still
 `running`; after a run that failed or was aborted it is refused with exit 2, and
-the fix is to re-run with the same run id rather than to add the flag. The
+the fix is to re-run with the same run id rather than to add the flag. A
+resumed filesystem `run` or `convert` reuses the phases that finished (the
+scan among them) and carries forward each test the interrupted run already
+published whose source and destination are unchanged, as recorded in
+`resume\convert_results.ndjson`; it converts the rest. A convert phase that
+finished with a test not converted (UFT One failed on it, say) is not reused:
+the conversion runs again, carrying forward what it published and converting
+the others, and writes its report again. A convert phase that finished with
+no test blocked is reused as it is: a source or destination edited after it
+finished is not looked at again, so its test is not converted again. A
+validation phase that finished with no file failing is reused as it is too,
+after such a convert phase. When validation runs again (it had not finished,
+a file failed it, or the conversion ran again), it judges again every file
+that changed since the interrupted run validated it, each test this attempt
+converted again among them, so the validation report describes the files on
+disk. Lock files UFT and Excel leave in a test folder (`*.lck`, `~$*`) and
+Windows' `Thumbs.db` do not count as a change of a source or destination. The
 Migration Console has no `--resume` control of its own. When the previous run in
 that folder is still interrupted it offers a Resume Previous Run dialog, and
 passes the flag for you only if you answer Yes.
@@ -601,14 +626,185 @@ the option, the analysis uses the configured policy (`fail` by default), as a
 Overwrite Policy to the analysis, so changing the policy asks for a new
 analysis.
 
+What a `run` with the same settings does with each flagged test is in
+`scan_report.json` under `conversion_prediction`, and in the `scan` command's
+printed output: `refused` lists each test the conversion refuses (the run
+ends *Conversion Failed* for it) with the reason; `libraries` each function
+library that refuses every test linking it; `lines_dropped` each test
+converted with a source line a converter blocker names left out or changed,
+for which approval is held (`standard`, and at `permissive` a blocker the
+conversion does not stub); `lines_stubbed` each test converted at
+`permissive` with the statement a converter blocker names replaced by
+`raise NotImplementedError`, so the converted test stops with an error when it
+reaches that statement, and approval is not held for it (in a block head, an
+`If` or `Do While` line, the head is kept and the refused call in it stops the
+test, at `standard` and `permissive` alike); and
+`validation_fails` each test whose converted Python the run's validation
+fails. `strictness` is the strictness it was made for. It names only the tests
+the run converts (a folder with a `Test.tsp` and a `.usr` file, in scope), and
+tells two tests with one folder name apart by their parent folder
+(`A\Login`). A finding in a file that is not one of a test's own actions is
+the function library's, which refuses only the tests that link it; one in an
+action script of a folder the run does not convert is left out. It counts
+every refusal, including one on a line another blocker already flags: under
+`strict` a test with `Execute`, `ExecuteGlobal`, `Eval` or `ExecuteFile` is
+refused (its line carries a `dynamic-code` or `language-executefile` blocker),
+and at every strictness a test with a `#...#` date literal is refused (its
+line carries a `language-date-literal` blocker). When the source folders hold
+no test the conversion can convert (`no-convertible-test`), `nothing_converted`
+is true with the reason, `source_folders` names the source folders, and no
+test is named: the run converts nothing and fails. `scan_report.md` and
+`scan_report.html` print it under *What the Conversion Does*, and the
+Migration Console's *Proceed With Findings*, Step 5 status line and sidebar
+read it. Every test it does not name is converted. An analysis that holds no
+prediction at the current strictness (made by an earlier version of Phoenix,
+or at another strictness) makes no such promise: the console asks you to run
+Analysis again before you convert.
+
+Which function libraries each test links is stored in its `Test.tsp`, which
+only UFT reads, so on a machine with UFT One installed `scan` asks UFT for it
+the way the conversion does: read-only, in one UFT session for the whole
+analysis, opening each test in scope read-only (a test UFT cannot open is
+tried once more in a fresh UFT). A library linked by a relative path is
+looked for in the test's folder first, then in each folder of UFT's folder
+search list (Tools > Options > GUI Testing > Folders), which the analysis and
+the conversion each read once through UFT (a conversion that cannot read it
+refuses the test as a tooling failure, "UFT's folder search list could not be
+read", and converts it again when UFT failed on a fault a retry may clear).
+The analysis then reports, on the
+test that links it, a linked library missing from disk, a linked `.pfl` that is not
+valid Python, and a test UFT cannot open, each as `conversion-refused`; it
+assesses a library a test links from outside the source folders; and a
+library no test in scope links holds nothing (`library-not-linked`). At
+every strictness it also asks UFT, in the same session, for the
+`Parameter()` definitions of each test whose actions read `Parameter()`, and
+reports a test the conversion would refuse for them (see below);
+when UFT cannot be asked for them, what UFT said earlier about the libraries
+of an unchanged test is still used, and the `linked-library-scope` warning
+names the tests whose `Parameter()` definitions were not checked.
+What UFT answered is kept under `%LOCALAPPDATA%\Merito\UFT Phoenix\analysis`,
+so any later `scan`, with any settings, asks UFT again only for a test whose
+`Test.tsp`, action resources, `Parameters.mtr` or `.usr` changed, or whose
+reading failed. The analysis never uses or closes a UFT that is already open:
+close UFT before the analysis. When UFT is already open, is not installed, or
+its automation server does not start, the analysis uses what UFT answered
+earlier for each unchanged test and goes on without the linkage of the rest,
+and the `linked-library-scope` warning says which tests UFT could not be asked
+about and why (see [limitations.md](limitations.md), *Function libraries*). If
+it says UFT is already open and you see no UFT window, UFT is running hidden:
+end UFT.exe and QtpAutomationAgent.exe on the Details tab of Task Manager and
+run `scan` again. The UFT (and its automation agent) the analysis starts
+itself is ended by the next analysis if a stopped analysis left it running
+hidden, but only what Phoenix can prove that analysis started (what it
+recorded, or, for a stop while UFT was starting, the first agent started
+within 30 seconds and the UFT it started), never while another Phoenix process
+is running with UFT, and never a UFT that shows a window. The conversion
+itself closes UFT before it builds each test.
+
+A file a test uses from its own folder is copied into the converted test, at
+the same place in the test folder: `Environment("TestDir") & "\Login.xls"` (or
+`+ "\Login.xls"`, or a variable that holds `Environment("TestDir")`) in any
+call, with any extension (`DataTable.Import`, `Environment.LoadFromFile`,
+`fso.FileExists`, `OpenTextFile`, `GetFile`, `CopyFile`, `SystemUtil.Run`,
+...), a relative path that names a file from the script's own folder in a call
+that reads a file, or an absolute path into the test folder. A variable given
+`Environment("TestDir")` at script level is followed into the Functions and
+Subs that use it, through every value the script gives it, and so is a
+parameter of the test's own Function or Sub that its calls pass
+`Environment("TestDir")` for, and what the test's own Function returns for
+it. Already-Python actions are read the same way
+(`Environment("TestDir") + "\\Login.xls"`, `os.path.join(...)` or `join` as
+the script imports it, a `pathlib` path, an f-string, through `str()`,
+`os.path.normpath` and `os.path.abspath`, and a name given
+`Environment("TestDir")`). The converted test's
+`Environment("TestDir")` is its own folder, in Convert Mode new and in place
+alike, and a `TestDir` or absolute path keeps its place (`Action1\users.xls`
+stays in `Action1`); only a path the script resolves from its own action folder
+follows that action to the folder the rebuild gives it. The analysis lists
+each such file as a planned transformation `test-folder-file-carry-over`, with
+the path the conversion writes, and the conversion checks each copy byte for
+byte (a copy that differs is `carry-over-incomplete`). Validation leaves these
+copies alone, even one named `.py`, in `run` and in the `validate` command
+alike (each run records the files it copied). A file every use of which writes it
+(`DataTable.Export`, `SaveAs`) is not copied, nor are UFT's own files in the
+test folder and its action folders, which the rebuild writes itself
+(`Data\Default.xls` is the test's data and is copied). A test-folder path built
+at run time that the test reads (`Environment("TestDir") & "\Data\" & sName`)
+makes the conversion copy every file in that folder (UFT's run-result folders
+excepted), and the analysis reports it as the review item
+`test-folder-path-computed`. A test that reads a file through
+`Environment("TestDir")` or a relative path that leads out of its folder
+(`"\..\Data\Login.xls"`) is refused in Convert Mode new, because beside the
+converted test that path names a place where the file is not, unless another
+test the same conversion converts writes that file there (such as
+`"\..\MasterData\Default.xls"`; the conversion converts `MasterData` first
+where the calls between the tests allow it, and refuses the reading test,
+naming `MasterData`, when `MasterData` is not converted); the analysis reports
+a refusal as `conversion-refused` in the conversion's words. A path out of the
+folder that is only checked for (`FileExists`, `FolderExists`), logged,
+written or created refuses nothing. A value that climbs out of a folder
+(`"\..\Shared"`, `fso.GetParentFolderName(Environment("TestDir"))`) and that
+the script hands where the analysis cannot follow it (an array, a `GetRef`,
+a Python tuple or attribute), in an action or in a function library the test
+links, is refused the same way, at the line of that value; a parent step of a
+value the converted test reads the same (a `Parameter`, a `DataTable` value,
+an absolute path, a special folder, an environment string) climbs nowhere.
+Converted in place, the test reads the same file as
+before, and a file it reads in another test's folder that the conversion
+rebuilds in place is copied into that test's rebuild.
+Converted in place, a Python function library (`.pfl`) kept in the test
+folder, outside its action folders, is carried into the converted test at the
+same place, byte for byte, so every test that links it still finds it there;
+one kept inside an action folder is carried into the folder the conversion
+gives that action, and the test that keeps it links it there. The analysis
+lists each as a planned transformation `python-library-carry-over`. A test
+that links a `.pfl` in an action folder the `.usr` does not declare, or in a
+renumbered action folder of another test, is refused (`conversion-refused`):
+keep linked libraries outside the action folders.
+
 After converting, `run` validates only what it wrote: the converted tests of
-this run and the function-library folders. Other files under the Output Root,
-such as tests converted by an earlier run, are not checked and cannot fail the
-run. `uft-migrate validate` still checks the whole tree you give it.
+this run and the function libraries it wrote for them (converted `.pfl` files,
+and `PhoenixVBRuntime.pfl` when it wrote it). Other files under the Output
+Root, such as tests converted by an earlier run, are not checked and cannot
+fail the run. A Python function library of your own that a test links as it is
+is checked by the conversion before it links it, as validation checks
+converted Python: one that fails refuses the test. `uft-migrate validate`
+still checks the whole tree you give it.
 
 `--vbs-preservation-mode python-only|comment-block|interleave` controls how
 much original VBScript rides along in converted files (`interleave` is ideal
-for review phases).
+for review phases). Give `scan` the same mode: the retained VBScript is part of
+the converted text the conversion checks, so the analysis converts each script
+in that mode too. The Migration Console passes its Script Preservation setting
+to the analysis, so changing it asks for a new analysis.
+
+UFT One sometimes fails while the conversion reads a test or builds it, for
+reasons that are not in the test: a license check, a COM or WCF fault, a
+property UFT answers late on a busy machine. The conversion then closes UFT and
+converts that test again, up to twice, as the ALM conversion does; the report
+notes what UFT said. It does so only when nothing was written for the test, and
+never for a refusal of the test's own content. Whether a failure is such a fault
+is read from what UFT and COM said (the error's code and UFT's own fault
+sentences), never from the names of the test, its folder, actions,
+repositories or libraries, even where UFT's message repeats one of them: a
+test UFT cannot open is refused once, whatever its folder is called. A test
+UFT fails on all three attempts is refused as a UFT tooling failure, with
+UFT's words and what to do; nothing is written for it. The
+analysis cannot foresee such a fault: it is in UFT on the day of the
+conversion, not in the test.
+
+When UFT does not give the `Parameter()` definitions of a test whose actions
+read `Parameter()`, the conversion refuses that test as a UFT tooling failure
+at every strictness (`Parameter() referenced by [...] but harvesting
+definitions from the local test failed: ...`): built without them, every
+`Parameter()` read of the converted test would fail when it runs. The
+analysis reads the same definitions at every strictness, in the UFT session in
+which it reads each test's linked libraries, and reports such a test, and each
+test that calls it, as `conversion-refused` in the conversion's words. When
+UFT fails that read on a fault the conversion would retry (a license check, a
+COM or WCF fault), the analysis reads the test once more in a fresh UFT; a
+fault that stays is reported as UFT's tooling failure, not the test's, and
+the remedy is to run the analysis again.
 
 ### Taking tests out of scope, and where the drops are reported
 
@@ -638,11 +834,20 @@ Migration Console already captures it to `out\<run id>\run_cli_stderr.log`
 (`analysis_cli_stderr.log` for the analysis step). Before signing off, check
 that the number of excluded tests is the number you intended.
 
-`--exclude-test-path` is applied by **conversion only**. `scan`/`analyze`, and
-the scan phase of `run`, still discover and measure an excluded test, so its
-blockers stay in `scan_report` and in `go_no_go`. Unlike `--alm-exclude-test-id`
-it does not change the analysis verdict; judge the wave's scope from the stderr
-narrative above.
+Since 1.6.0 `--exclude-test-path` is applied by the analysis too, the way the
+conversion applies it. `scan`/`analyze`, and the scan phase of `run`, leave an
+excluded test out: it is not in `tests_discovered`, its findings do not count
+toward `go_no_go`, and a `test-out-of-scope` warning names it and the pattern
+that parked it. Only its actions are left out: a function library (`.qfl`,
+`.vbs`) stored in its folder is still assessed and its findings count,
+because the conversion converts it for any converted test that links it and
+only UFT can tell whether one does; a second `test-out-of-scope` warning
+names it, and each blocker in it says that it matters only if a converted
+test links it. Keep shared libraries outside test folders. A test that calls
+an action of an excluded test is reported as `conversion-refused`. When every
+test is excluded, the analysis reports a `no-convertible-test` blocker, also
+when nothing else is left to assess: the run would write nothing. Check the
+wave's scope against the stderr narrative above as well.
 
 Tests inside a folder named `.TrashCan` or `Recycle Bin` below a source folder
 are the tests their owners deleted, as on the ALM path: they are never
@@ -995,7 +1200,9 @@ that the test passes. Do one of:
   The filesystem path keeps its own copy at
   `FunctionLibraries\PhoenixVBRuntime.pfl` under the output root.
 - **Object repositories and DataTables** — carried per action, byte-identical.
-  Shared `.tsr` repositories are re-associated per action, on the ALM path only.
+  Shared `.tsr` repositories are re-associated per action, as a local
+  filesystem conversion re-associates them (see
+  [limitations.md](limitations.md) § *Test-level artifacts not carried*).
   A test that would come out without one UFT reports for its actions is refused
   (`aom-build-failed`) rather than uploaded; a repository named only in the
   test's files, such as one left by an action deleted from the test, is
@@ -1010,6 +1217,20 @@ that the test passes. Do one of:
   its own test and is consumed **by reference**. The action body is never
   copied into the caller. Because the whole project is converted together,
   every test in a call chain is Python and the chain runs under one engine.
+  A `RunAction` argument that receives the called action's output parameter
+  is read back after the call (`outVar = Parameter("X [OtherTest]", "out")`),
+  by the called action's parameter definitions, which the conversion asks UFT
+  for. That form of the read of another test's action output is the one a
+  converted caller used when run from ALM's Test Lab on UFT One 26.1 (the
+  callee's value reached the next call). Measured on UFT One 2026.3 for a test
+  run from a folder on disk: after `RunAction("Check [Library]", oneIteration,
+  "x")`, `Parameter("Check [Library]", "outP")` returned the value the called
+  action wrote (`'x-done'`), at script level, inside `try`, inside a function
+  and in a loop. A call whose definitions are unknown and that passes a
+  variable or another slot a value can be stored in is refused in the
+  analysis and in the run; a Const, a named constant (`vbCrLf`, `micPass`)
+  or a call of a VBScript function (`Trim("x")`, `Now`) cannot receive an
+  output and does not count. See [limitations.md](limitations.md).
 - UFT API/Service tests (C#-based) are detected and skipped as out of scope.
 
 ### Version-controlled ALM projects

@@ -309,7 +309,9 @@ converted text that is not valid Python, stops its test at every strictness.
 
 **Report Format** — `json`, `md`, `html`, or `both`. Keep `both`: HTML for
 humans, JSON for tooling. `json` alone is for CI pipelines that parse
-results.
+results. The JSON reports are written at every format: the console reads
+them for its dialogs (*Conversion Failed* names each test's cause from them),
+so the format chooses only the Markdown and HTML renderings.
 
 **Verbose Reporting** — on the UFT FileSystem workflow, adds per-file detail
 to the scan, convert and validation reports. On the Upgrade ALM Project
@@ -422,15 +424,42 @@ moment you type a pattern the box *replaces* them rather than adding to them,
 so re-add any of the three you still want. Replaced, they no longer keep the
 tests under those folders out of the free edition's test-case count either
 ([licensing.md](licensing.md)).
-*Example:* exclude `**/Archive/**` to skip a graveyard folder.
+On the **UFT FileSystem** workflow these patterns decide which *tests* are
+converted: a test whose files they leave out entirely is not converted, and
+every action of a converted test is converted whatever the patterns say. They
+do not keep a function library (`.qfl`, `.vbs`) out of the analysis: the
+conversion converts a library for every converted test that links it, and
+only UFT can tell which tests link it, so the analysis still assesses every
+library an exclusion covers (outside the `.git`, `out` and `__pycache__`
+folders) and names each one (`path-filter-not-applied`).
+When the analysis could ask UFT which tests link which library (see **Run
+Analysis**), the findings of a library no test in scope links are warnings
+(`library-not-linked`). Otherwise its findings count toward the verdict, and
+each blocker in it says that it matters only if a converted test links the
+library. To leave an unlinked library out of the analysis, move it out of the
+source folders.
+*Example:* exclude `**/Archive/**` to skip a graveyard folder of old tests.
+On the **UFT FileSystem** workflow the function libraries in it are still
+assessed; if no converted test links them, move them out of the source
+folders instead (the same holds for a `Tools` folder of `.vbs` launcher
+scripts).
 
 **Path Inclusions (one pattern per line)** *(UFT FileSystem workflow)* —
 convert only the tests matching these globs. The box is hidden on the
 **Upgrade ALM Project** workflow, and an ALM run never carries an include list
 even if you filled the box in before switching workflows: ALM conversion is
 whole-project, so the console does not offer an include filter there.
+As with Path Exclusions, the analysis still assesses every function library
+(`.qfl`, `.vbs`) the inclusions leave out, including the libraries stored in
+the folders of the tests that do not match, and names each one
+(`path-filter-not-applied`): a converted test may link it, and only UFT can
+tell. Its findings count toward the verdict; to leave an unlinked library out
+of the analysis, move it out of the source folders.
 *Example:* include only `Billing_*` to convert one application's tests out of a
-shared folder.
+shared folder. A function library stored in another application's test folder
+(`Shipping_Login\Shipping.qfl`) is still assessed, and a blocker in it holds
+the verdict at no-go although no `Billing_*` test links it; move such
+libraries out of the source folders before the analysis.
 
 **Custom UFT Methods (one per line)** — extra method names the converter
 must treat as UFT test-object methods (parentheses enforced). Add entries when
@@ -451,7 +480,11 @@ emits that as `WaitSeconds(5)`, so the rule is pattern
 `\bWaitSeconds\((\d+)\)` → replacement `Wait(\1)`. Rules are validated as
 regular expressions when you add them; re-run analysis for rules to take
 effect. The editor reads and writes JSON only, and the rules run *after*
-blockers are recorded, so a rule can never clear a blocker.
+blockers are recorded, so a rule can never clear a blocker. A rule that leaves
+a converted line Python cannot parse refuses that test like any other
+unparseable line: the analysis reports it as `converted-output-unparseable`,
+and its remediation, the conversion's refusal and *Conversion Failed* all name
+the Custom Mapping Rules as the first thing to check.
 
 ---
 
@@ -633,6 +666,10 @@ order, not the source file's. A converted file whose lines were reordered
 says so in a banner at the top. If a reviewer needs to read the script as
 its author wrote it, give them `comment-block`.
 
+On the filesystem workflow the analysis converts each script in the mode set
+here, because the retained VBScript is part of the converted text the
+conversion checks. Changing the mode after an analysis asks for a new one.
+
 ---
 
 ## Step 5 — Analysis and Reports (Risk Analysis)
@@ -678,7 +715,25 @@ Three things follow from this one field:
   without re-analyzing. If the conversion was interrupted before writing its
   reports, Step 6 says so and warns that anything listed there may be from an
   earlier run. Once you reopen the console, Step 6 requires a fresh analysis
-  before it will convert again.
+  before it will convert again. On the filesystem workflow it does so in the
+  same session too: the first conversion changed the folders the analysis
+  read (under Overwrite Policy `fail` a second conversion would refuse every
+  test the first one wrote), so **Run Conversion** asks you to run Analysis
+  again. **Re-analyze Failed Assets** is not enough, because it keeps the
+  earlier results of the assets that passed. Resuming an interrupted
+  conversion needs no new analysis. The same holds for a conversion this
+  console did not start: one from the command line, from another console or
+  another project folder, or under another Analysis Run ID, into the same
+  Output Root (or, in place, into the same test folders). The analysis
+  records what each test's destination and the converted-library folder
+  hold; when the console takes the analysis from its run folder (after you
+  reopen it, or enter another Analysis Run ID), and again when you press
+  **Run Conversion**, the console compares them, and if they changed it asks
+  for a new analysis (*Analysis Required*) instead of converting on the
+  earlier verdict. A conversion that was resumed only to finish its
+  validation or its reports wrote nothing there and does not count. Lock
+  files UFT or Excel leave in those folders (`*.lck`, `~$*`) and Windows'
+  `Thumbs.db` do not count.
 - **On the ALM workflow the folder keeps a per-asset conversion journal.** A
   later conversion in the same folder carries forward — does not reconvert —
   every test an earlier conversion there uploaded and verified that is still
@@ -728,8 +783,12 @@ FileSystem workflow a resumed run then skips the files already scanned; an ALM
 analysis always re-analyzes every asset, resumed or not. For a *conversion*
 (Step 6) the dialog says No runs without the checkpoint, and that an
 unfinished ALM conversion wave is continued either way: for an ALM conversion
-the answer does not change what is converted. The box also does not apply to
-**Re-analyze Failed Assets**, which always builds on the previous run.
+the answer does not change what is converted. For a UFT FileSystem conversion,
+Yes carries forward each test the interrupted conversion already published and
+converts the rest; No starts no conversion: the interrupted one changed the
+folders the analysis assessed, so **Run Conversion** shows *Analysis Required*
+and asks you to run Analysis again (see **Cancel** under Step 6). The box
+also does not apply to **Re-analyze Failed Assets**, which always builds on the previous run.
 
 **Run Folder In Use.** If another Phoenix process — a conversion, an analysis
 or a restore, from a second console or a command prompt — is working in the
@@ -766,14 +825,59 @@ test cases.
 **Out-of-scope tests** *(filesystem)* — the same parking idea for on-disk
 tests: one entry per line (or comma-separated) — a test folder name, a
 path, or a glob (e.g. `*Debug*`). Listed tests are skipped this wave and
-their files left untouched on disk. They still count toward the free
-edition's limit.
+their files left untouched on disk. The analysis leaves their actions out
+too: their findings do not count toward the verdict, and a
+`test-out-of-scope` warning names each one. A function library stored in a
+listed test's folder is still assessed (a converted test may link it, and
+only UFT can tell), with a `test-out-of-scope` warning of its own. A test
+that calls an action of a listed test is reported as `conversion-refused`.
+When every test is listed, the analysis reports `no-convertible-test`. They
+still count toward the free edition's limit.
 
 **Run Analysis** — executes the scan: discovers tests, inventories every
 blocker/warning per file, builds the dependency graph, and produces the
-readiness reports. **Always analyze before converting** — the conversion
+readiness reports. On the **UFT FileSystem** workflow, on a machine with UFT
+One installed, the analysis asks UFT which function libraries each test links,
+the way the conversion does: read-only, in one UFT session, opening each test
+in scope read-only. A library linked by a relative path is looked for in the
+test's folder first, then in each folder of UFT's folder search list (Tools >
+Options > GUI Testing > Folders), as UFT looks for it. A linked
+library missing from disk, a linked `.pfl` that is not valid Python, and a
+test UFT cannot open are then reported on the test, as `conversion-refused`; a
+library a test links from outside the source folders is assessed; and a
+library no test links holds nothing (`library-not-linked`). The analysis also
+asks UFT, in the same session and at every Strictness, for the `Parameter()`
+definitions of each test whose actions read `Parameter()`. Close UFT before
+you run the analysis: it never uses or closes a UFT that is already open, and
+then (or when UFT is not installed) it goes on without the linkage, and the
+`linked-library-scope` warning says that UFT could not be asked and why. If it
+says UFT is already open and you see no UFT window, UFT is running hidden: end
+UFT.exe and QtpAutomationAgent.exe on the Details tab of Task Manager, then run
+the analysis again.
+**Cancel** on an analysis also ends the hidden UFT (and its automation agent)
+that analysis started, and no other: only what Phoenix can prove it started,
+never while another Phoenix process (a conversion) is running with UFT, and
+never one that shows a window. Every
+analysis, whatever its settings, asks UFT again only for a test whose
+`Test.tsp`, action resources, `Parameters.mtr` or `.usr` changed, or whose
+reading failed.
+**Always analyze before converting** — the conversion
 step refuses to run without a current analysis (*Analysis Required*), and
-refuses again if an input changed since.
+refuses again if a setting the analysis reads changed after it ran, naming
+the settings that changed. On the UFT FileSystem workflow those are the
+Source Roots, the Output Root, Path Inclusions and Exclusions, Out-of-scope
+tests, Custom UFT Methods, Strictness, Convert Mode, Overwrite Policy, VBS
+Preservation Mode and what the configuration file holds (Custom Mapping Rules
+among it, so rules saved after an analysis ask for a new one). Threads, Max
+Errors, Report Format, Verbose Reporting, Emit Dependency Graph, Check Python
+Prerequisites and Parallel Mode do not change the verdict and do not ask for
+a new analysis, while you stay on Step 5 or when you go back to Step 3 and
+return, and after you reopen the console; nor do they stop **Resume Previous
+Run** of an interrupted conversion. A setting the analysis reads that you
+change and then put back as it was gives the console its analysis back.
+After a findings verdict, Run
+Conversion converts into the run folder the analysis assessed, whatever the
+Analysis Run ID field says afterwards.
 
 When *Out-of-scope test IDs* lists tests, the analysis first reads which tests
 each of them calls, before it analyzes anything else. A parked test stays
@@ -798,15 +902,40 @@ What happens next depends on the verdict and the workflow:
 - **Upgrade ALM Project.** A NO-GO blocks **Convert Project** with
   *Conversion Blocked — Unresolved Assets* until you resolve or park the
   failures and re-analyze.
-- **UFT FileSystem.** The analysis is not a conversion gate. When it reports
-  findings, **Run Conversion** asks *Proceed With Findings*, and if you
-  continue every discovered test is converted: flagged constructs are
-  converted best-effort and must be reviewed. A test is still refused if it is
-  missing a linked function library, has an unresolvable cross-test callee, or
-  produces Python that cannot be parsed — at any strictness — and, under
-  `strict`, if its converted body carries a converter blocker. Refused tests
-  are named in the conversion report. The one check a filesystem conversion
-  makes before it starts is the free edition's test-case limit (next).
+- **UFT FileSystem.** When the analysis reports findings, **Run Conversion**
+  asks *Proceed With Findings*. The analysis runs the conversion's own plan,
+  so it names each test the conversion will refuse, and the question lists
+  those tests with their reasons — for example a destination that already
+  holds a converted test under Overwrite Policy `fail`, converted text that
+  is not valid Python, a function library the run may not write, a call that
+  passes a variable to a parameter its procedure assigns
+  (`language-byref-out-argument`), and under
+  `strict` a converter blocker — and says the run ends *Conversion Failed*
+  for them. That includes a test whose line carries another blocker: under
+  `strict` a test with `Execute`, `ExecuteGlobal`, `Eval` or `ExecuteFile`,
+  and at every strictness a test with a `#...#` date literal. The question,
+  the Step 5 status line, the sidebar and the scan report's *What the
+  Conversion Does* read one prediction, `conversion_prediction` in
+  `scan_report.json`. Under `standard` a test with a converter blocker is converted
+  with the source line the blocker names left out, and the run is held for
+  approval. Under `permissive` a statement the converter cannot convert is
+  replaced with `raise NotImplementedError`: the test is converted, stops with
+  an error when it reaches that statement, and the run is not held for it. In
+  a block head (an `If`, `Do While` or `For` line, such as `If Eval(...) Then`)
+  the head is kept at either strictness, and the refused call in it stops the
+  converted test there with an error that names it. A
+  test whose converted Python the run's own check fails
+  (`converted-output-uncalled-method`: a method named without being called;
+  `converted-output-undefined-name`: a name nothing defines) is
+  converted, the question names it, and the run ends *Conversion Failed*; that
+  dialog then says the analysis reported it. Every other test is converted:
+  its flagged constructs are converted best-effort and must be reviewed. When
+  the source folders hold no test the conversion can convert, the question
+  names the source folder and says the run converts nothing and fails. An
+  analysis made by an earlier version of Phoenix, or at another strictness,
+  does not say what the conversion does with each test: the question asks you
+  to run Analysis again. The Step 5 status line says the same in short. The one check a filesystem conversion makes before it starts
+  is the free edition's test-case limit (next).
 - **Either workflow, over the free-edition limit.** When the analysis counts
   more test cases than your edition converts, it still finishes and the
   go/no-go verdict stands; *Scoping required* appears beside it, **Next**
@@ -1175,12 +1304,12 @@ parked test calls a test that would convert, the section is not there.
 
 This parking flow is **ALM-only**. The filesystem workflow's **Out-of-scope
 tests** field takes tests out of the *conversion* wave — those tests are not
-converted and their files are left untouched — but the analysis still
-discovers and measures them, so their blockers still appear in the scan report
-and the go/no-go verdict does not change. On the filesystem path, judge scope
-from the conversion narrative (see
-[usage.md](usage.md#taking-tests-out-of-scope-and-where-the-drops-are-reported)),
-which names every test the wave dropped and the pattern that dropped it.
+converted and their files are left untouched — and, since 1.6.0, out of the
+analysis too: their findings no longer count toward the go/no-go verdict, and
+each one is named in a `test-out-of-scope` warning with the pattern that parked
+it. The conversion narrative (see
+[usage.md](usage.md#taking-tests-out-of-scope-and-where-the-drops-are-reported))
+names every test the wave dropped as well.
 
 ### Over the free-edition limit
 
@@ -1338,15 +1467,39 @@ restores it if they differ — or restored it yourself with `restore --wave`
 Restarting afterwards differs by workflow:
 
 - **UFT FileSystem.** Running **Run Conversion** again with the same Analysis
-  Run ID offers **Resume Previous Run**. Resuming skips only phases that
-  finished, such as the scan; the convert phase runs again for every test.
-  Under Overwrite Policy `fail`, any test the interrupted run already wrote
-  under the Output Root is then refused (*Target exists and overwrite policy
-  is 'fail'*). So before re-running, delete what the interrupted run wrote, or
-  choose `backup` or `overwrite` — changing the policy starts a fresh run
-  instead of a resume. This does not apply under Convert Mode `in-place`,
-  where `fail` acts as `backup`. **Re-analyze Failed Assets** only refreshes
-  the analysis report; it converts nothing.
+  Run ID offers **Resume Previous Run**. Answer Yes: the run reuses the phases
+  that finished, the analysis among them, and carries forward each test the
+  interrupted run already converted, as it is — not converted again and not
+  backed up; its row in the conversion report says it was carried forward.
+  The other tests are converted, including a test the interrupted run could
+  not convert because UFT One failed on it (a license check, a busy UFT),
+  even when you canceled after the conversion of every test had finished
+  (during validation or the summary). While the conversion runs again (it
+  had not finished, or a test was not converted), a test whose source folder
+  or converted folder was edited in between is converted again under the
+  Overwrite Policy (under `fail` it is then refused, because its destination
+  holds the earlier conversion); lock files UFT or Excel leave in those
+  folders do not count as edits. A conversion that had finished with every
+  test converted is reused as it is, and so is a validation that had finished
+  with no file failing after it: an edit made after they finished is not
+  looked at again. A test converted again is validated again: the validation
+  report describes the files the resumed run wrote. Resume
+  Previous Run is offered while every setting the analysis reads is as the
+  interrupted conversion had it (Threads, Max Errors, Report Format, Verbose
+  Reporting, Emit Dependency Graph, Check Python Prerequisites and Parallel
+  Mode may differ), and in the console session that ran it (once you reopen
+  the console, Step 5 asks for a fresh analysis; see *Analysis Run ID*). If
+  you changed a setting the analysis reads, Step 5 and *Analysis Required*
+  name it; put it back as it was and **Run Conversion** offers Resume
+  Previous Run again. Reports of the phases the resumed run reuses stay as
+  the interrupted run wrote them, in its Report Format.
+  Answering No, or keeping a changed setting the analysis reads, starts no
+  conversion: **Run Conversion** shows *Analysis Required*, because the
+  interrupted conversion changed the folders the analysis assessed. Run
+  Analysis again: it reports the tests the interrupted conversion already
+  converted (under `fail`, refused because their converted copy exists).
+  **Re-analyze Failed Assets** only refreshes the analysis report; it
+  converts nothing.
 - **Upgrade ALM Project.** Run **Convert Project** again with the same
   Analysis Run ID (after reopening the console, re-run Analysis first) and the
   same selections, and answer *Resume Previous Run* either way: the conversion

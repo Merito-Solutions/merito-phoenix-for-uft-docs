@@ -62,7 +62,7 @@ extra:
   # true only for a --preview publish: noindex pages and a Preview banner.
   preview: true
   # A preview's branch, commit and publish time, shown in its banner.
-  preview_source: "branch feature/P4UFT-20-scan-accuracy, commit 54552ed, published 2026-12-01 20:23 UTC"
+  preview_source: "branch feature/P4UFT-20-scan-accuracy, commit df84e99, published 2026-12-03 12:18 UTC"
   generator: false
   social:
     - icon: fontawesome/solid/globe
