@@ -5,7 +5,7 @@
 
 > [!WARNING]
 > **Preview — under review.** This is a pre-release preview of the Merito Phoenix for UFT
-> documentation, published from an unmerged change (branch feature/P4UFT-20-scan-accuracy, commit 4c5de10, published 2026-12-03 17:40 UTC). It is not a
+> documentation, published from an unmerged change (branch feature/P4UFT-20-scan-accuracy, commit f01f852, published 2026-12-04 19:47 UTC). It is not a
 > release and may change or be withdrawn.
 
 

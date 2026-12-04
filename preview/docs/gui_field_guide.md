@@ -961,6 +961,11 @@ explanation and next step. When the crash budget ran out and the wave was
 rolled back, the dialog lists the outcome by status instead, with the
 `process-crashed` asset among them.
 
+After either *Conversion Complete* dialog, **Finish** (bottom right of Step 6)
+is enabled: it closes the console, as the window's close button does. It stays
+disabled after *Conversion Failed*, while an analysis, a conversion or a
+diagnostics collect runs, and again once a new analysis or conversion starts.
+
 On the filesystem workflow, when tests were not converted, *Conversion
 Failed* starts with how many (*1 test was not converted.*), then names each
 test, up to three, with its reason, then what to do, then the path of the
