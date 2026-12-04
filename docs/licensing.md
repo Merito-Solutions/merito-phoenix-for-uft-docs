@@ -226,7 +226,11 @@ code:
 - the test cases counted, the limit, the edition, and the tests by type;
 - how many are in scope, parked, excluded by a path pattern or in a
   deleted-test folder;
+- the go/no-go verdict and why: the counts that decide it;
 - how many passed the analysis, and the blockers by category;
+- on the FileSystem workflow, the top blockers by category and line number
+  and the number of unresolved dependency edges, each linked to its entry in
+  the scan report (`scan_report.html`), which names the file;
 - the cross-test call chains, and the number of function libraries.
 
 It holds no code, no test or folder names, no file paths, no run id, no

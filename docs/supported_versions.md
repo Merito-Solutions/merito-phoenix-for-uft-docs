@@ -30,26 +30,44 @@ shared library `PhoenixVBRuntime.pfl` where needed:
   parameters, because the write does NOT propagate to the caller in Python
 - **With blocks**: expanded onto a bound target variable, nesting supported
 - **Error handling**: On Error Resume Next / GoTo 0 with per-statement guards
-  and a faithful `Err` object (Number/Description/Source/Clear/Raise)
+  and a faithful `Err` object (Number/Description/Source/Clear/Raise); an
+  error in a block head's expression (If, ElseIf, Case, Do, While, Loop, For,
+  For Each, Select Case) continues where VBScript continues (see
+  limitations.md, *Statement shapes the conversion reads as VBScript does*)
 - **Operators**: `^`, `\`, `Mod`, `&`, `<>`, `Is`, And/Or/Not/Xor (Xor exact,
   integers included); Eqv/Imp with boolean semantics (warning emitted; mixing
   either with a top-level `&` is refused — see blockers below)
-- **Intrinsic functions** (~70): string (Left, Right, Mid, Len, Trim/LTrim/
+- **Intrinsic functions**: every function of the VBScript 5.8 language
+  reference, in any casing, except the six refused ones listed under
+  [limitations.md](limitations.md) (ChrB, LeftB, MidB, RightB, LoadPicture,
+  SetLocale) and `Execute`/`Eval`: string (Left, Right, Mid, Len, Trim/LTrim/
   RTrim, UCase, LCase, Replace, Split, Join, InStr, InStrRev, StrReverse,
-  String, Space, Chr, Asc, StrComp), conversion (CInt, CLng, CDbl, CSng, CStr,
-  CBool, CByte, CCur, CDate, Hex, Oct), type checks (IsEmpty, IsNull,
-  IsNumeric, IsObject, IsArray, IsDate, TypeName, VarType — approximated, see
-  below), date/time (Now, Date, Time, Timer, DateAdd, DateDiff, DatePart,
-  DateSerial, TimeSerial, Year…Second, Weekday, WeekdayName, MonthName,
-  FormatDateTime), math (Abs, Int, Fix, Rnd, Randomize, Round, Sgn, Sqr),
-  arrays and misc (Array, Filter, UBound, LBound, ReDim [Preserve],
-  FormatNumber, FormatCurrency, FormatPercent)
+  String, Space, Chr, ChrW, Asc, AscW, AscB, LenB, InStrB, StrComp, Escape,
+  Unescape), conversion (CInt, CLng, CDbl, CSng, CStr, CBool, CByte, CCur,
+  CDate, Hex, Oct), type checks (IsEmpty, IsNull, IsNumeric, IsObject, IsArray,
+  IsDate, TypeName, VarType — approximated, see below), date/time (Now, Date,
+  Time, Timer, DateAdd, DateDiff, DatePart, DateSerial, DateValue, TimeSerial,
+  TimeValue, Year…Second, Weekday, WeekdayName, MonthName, FormatDateTime),
+  math (Abs, Int, Fix, Rnd, Randomize, Round, Sgn, Sqr, Log, Exp, Sin, Cos,
+  Tan, Atn), arrays and misc (Array, Filter, UBound, LBound, ReDim
+  [Preserve], FormatNumber, FormatCurrency, FormatPercent, RGB, GetRef,
+  GetLocale, ScriptEngine and its version functions). Conversions and
+  formats (CStr, CDbl, CLng, CInt, IsNumeric, Round, FormatNumber,
+  FormatCurrency, FormatPercent, FormatDateTime, MonthName, WeekdayName) go
+  through the same Windows OLE functions VBScript uses, so they follow the
+  machine's regional settings as the source did
+- **Named constants**: all 85 of VBScript 5.8 (vbCrLf, vbYes, vbObjectError,
+  vbShortDate, vbBinaryCompare, the VarType, color and MsgBox constants, …),
+  written as their values; a variable the script declares under a constant's
+  name keeps its own value, as in VBScript
 - **COM**: CreateObject/GetObject via a case-insensitive dispatch wrapper;
   FileSystemObject and TextStream convert through the same wrapper, with the
   restrictions listed in [limitations.md](limitations.md) (note that
-  `Scripting.Dictionary` and `RegExp` still raise error-severity findings in
-  the **filesystem scan** — see the scan errors below; whole-ALM-project
-  analysis does not flag them)
+  `Scripting.Dictionary` still raises an error-severity finding in the
+  **filesystem scan** — see the scan errors below; whole-ALM-project analysis
+  does not flag it). `New RegExp` converts to
+  `CreateObject("VBScript.RegExp")`; the filesystem scan lists RegExp use as a
+  review warning
 - **UFT API**: Reporter, DataTable, Parameter, test-object chains, descriptive
   programming, ExitAction/ExitTest family, OptionalStep, wait/sync patterns
 
@@ -152,8 +170,10 @@ shared library `PhoenixVBRuntime.pfl` where needed:
   Loader lines are **not** rewritten or removed. An `ExecuteFile` statement is
   a fail-closed blocker whether or not the library is linked (see below), and
   `LoadFunctionLibrary` receives no special handling at all — it converts as
-  an ordinary call and loads nothing. Delete both loader forms from the source
-  before converting; the linked `.pfl` needs no loader line.
+  an ordinary call and loads nothing. Since 1.6.0 the filesystem scan reports
+  each `LoadFunctionLibrary` call as a `runtime-function-library` blocker that
+  names the library (ALM project analysis does not). Delete both loader forms
+  from the source before converting; the linked `.pfl` needs no loader line.
 - **VBScript compatibility helpers** (`Right`, `InStr`, `CDate`, `Err`,
   `MsgBox`, …) are installed at run time from one shared function library,
   `PhoenixVBRuntime.pfl`, rather than pasted into each action. Each converted
@@ -178,9 +198,9 @@ shared library `PhoenixVBRuntime.pfl` where needed:
 - `Execute` / `Eval` / `ExecuteGlobal` used as a **statement** (dynamic code),
   with or without parentheses, and with or without a `Call` prefix —
   `Call Execute(…)`, `Call Eval(…)` and `Call ExecuteGlobal(…)` are refused
-  the same way. `ExecuteGlobal` is classified exactly like `Execute`. The one
-  form that escapes is `Eval` inside an expression (`x = Eval(…)`), which the
-  converter reads as an ordinary function call — see the scan errors below.
+  the same way. `ExecuteGlobal` is classified exactly like `Execute`. `Eval`
+  inside an expression (`x = Eval(…)`, `If Eval(…) Then`) is refused the same
+  way, as the dynamic-code construct `eval` on its line.
 - `ExecuteFile` — **any** use, whether or not the library is linked. The
   statement itself fails closed; linking the library does not clear it. Link
   the library to the test (an ALM Test Resource for ALM conversion, the test's
@@ -253,11 +273,8 @@ test nor change the verdict — the exceptions are `ExecuteFile` and statement
 the rest by hand before converting (see [limitations.md](limitations.md)):
 
 - Checkpoint/OutputValue objects
-- `GetROProperty` / `GetTOProperty` / `SetTOProperty` property APIs (UFT
-  Python API ambiguity)
 - `.Object` native-object access
 - `Scripting.Dictionary`
-- `RegExp` (COM regular expressions)
 - the literal `ByRef` / `ByVal` keywords in a signature (the keyword
   detector, distinct from the out-parameter warning above)
 - `ExecuteFile` — every occurrence, including a library that *is* linked;
@@ -271,29 +288,29 @@ the rest by hand before converting (see [limitations.md](limitations.md)):
   review the flagged line, and rewrite the value (for example drop the leading
   `\s*`) if you need the scan verdict to clear.
 - `Eval` inside an expression (`x = Eval("…")`) — raised by the dynamic-code
-  detector. The converter emits a bare `Eval(...)` call that compiles and
-  raises `NameError` at run time; port it to explicit dispatch before
-  converting.
+  detector, and the converter refuses it too (see *Not converted* above);
+  port it to explicit dispatch before converting.
 - `ExecuteGlobal` — also raised by the dynamic-code detector, and the converter
   blocks it too: as a statement, with or without parentheses and with or
   without a `Call` prefix, it is classified exactly like `Execute` and fails
   closed, per the section above. Replace it before converting; if it was
   loading a library, link that library to the test instead.
 
-### Refused, but never named — remediate before converting
+### Refused as Python that does not parse — remediate before converting
 
-No detector classifies these, so a **filesystem scan** raises no blocker for
-them and still reports `go_no_go: go` (at most a generic "implicit-call
-syntax" warning that does not name the construct). The converter emits them
-verbatim as Python that does not compile, and the syntax gate then refuses the
-test with the generic blocker `converted output is not valid Python (line N of
-the converted '<action>' script (from source line M): …) … This is a converter
-defect — capture the VBScript source … and report it`. That refusal happens in
-whole-ALM-project analysis (Standard and Deep both mark the asset `blocked`,
-so the verdict is no-go) and in every ALM and filesystem conversion, and
-`--allow-blockers` cannot override it. Because the blocker never names the
-construct, check the source line it points to for one of these before
-reporting a defect:
+The converter emits these verbatim as Python that does not compile, and the
+syntax gate then refuses the test with the generic blocker `converted output
+is not valid Python (line N of the converted '<action>' script (from source
+line M): …) … This is a converter defect — capture the VBScript source … and
+report it`. That refusal happens in whole-ALM-project analysis (Standard and
+Deep both mark the asset `blocked`, so the verdict is no-go) and in every ALM
+and filesystem conversion, and `--allow-blockers` cannot override it. Since
+1.6.0 the **filesystem scan** runs the same check on its own dry conversion and
+reports a `converted-output-unparseable` blocker (verdict `no-go`) that names
+the construct and its source line; Python reports one error at a time, so it
+names the first such line in each script. The conversion-time blocker still
+does not name the construct, so check the source line it points to for one of
+these before reporting a defect:
 
 - `GoTo <label>`, including `If … Then GoTo <label>`
 - `On Error GoTo <label>` (`On Error Resume Next` / `GoTo 0` are supported)

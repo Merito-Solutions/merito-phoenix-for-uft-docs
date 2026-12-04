@@ -81,11 +81,13 @@ written payload is caught here rather than on the customer's first conversion. I
 who accepted the license, when (UTC), the product version and whether the
 install was interactive or silent, in `<install folder>\eula_accepted.txt`.
 
-`<install folder>\VERSION.txt` identifies the exact build: product version, the
-sealed Python runtime, the commit the build sealed, the build date and a
-SHA-256 for the sealed runtime and for each bundled component wheel. Quote it
-when you contact support, or send a diagnostics bundle, which records it with
-the rest of the environment (*Collect Diagnostics…* in the Migration Console,
+`<install folder>\VERSION.txt` identifies the exact build: product version,
+build label and build kind (for a release, the label is the version and the
+kind is `release`), the sealed Python runtime, the commit the build sealed,
+the build date and a SHA-256 for the sealed runtime and for each bundled
+component wheel. Quote it when you contact support, or send a diagnostics
+bundle, which records it with the rest of the environment (*Collect
+Diagnostics…* in the Migration Console,
 or **Start Menu > Merito > Merito Phoenix for UFT Collect Diagnostics**; see
 [troubleshooting.md](troubleshooting.md) § *Collect diagnostics for Merito
 support*). `LICENSE` and `THIRD-PARTY-NOTICES.txt` are installed beside it.
@@ -102,6 +104,14 @@ the console, `uft-migrate --version` prints the same number, and
 sealed, and the edition in its `license` row (see [Verify the
 environment](#verify-the-environment)). `VERSION.txt`, above, records the
 exact build.
+
+A release shows its version number alone, such as *1.6.0*, and so do Apps &
+Features and the installer's file name. A build that is not a release is
+internal to Merito and never distributed. It shows a build label in place of
+the number, such as *1.6.0-dev.53*: the version it leads to, and how many
+changes it is past the last release. Two builds made on different branches
+can carry the same label; `GitCommit` in `VERSION.txt` names the exact commit
+and always tells them apart.
 
 ### Silent install
 

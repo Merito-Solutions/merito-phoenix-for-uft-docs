@@ -458,7 +458,10 @@ the local test's action or test-level parameter definitions`, and
 emit a third, distinct blocker when the harvest itself fails — `Parameter()
 referenced by [...] but harvesting definitions from the legacy/local test
 failed: <error>` — which is a retryable tooling failure, not a remediation
-item in your test.
+item in your test. A filesystem conversion refuses such a test at every
+strictness, and its analysis reports it beforehand as `conversion-refused`; on
+an ALM conversion `--allow-blockers` overrides it like the blockers above, and
+the test is then built without those definitions.
 
 `--allow-blockers` (CLI-only — the GUI checkbox was removed; the GUI flow is
 fail-closed, with Step 5 parking for deferrals) uploads anyway and records the
@@ -1219,7 +1222,7 @@ It is a zip under `out\_support\`, beside a folder of the same files:
 | --- | --- |
 | `README.txt` | What the bundle is, what is in it and never in it, how the redaction worked and how to check it |
 | `MANIFEST.json` | Every file with its SHA-256; what was left out and why; the redaction rules' hash; the canary and final-scan results |
-| `TRIAGE.md`, `triage.json` | The first look: build and risk flags, the process tree, the verdict and the failure that caused it, fault groups, native crashes, discovery, next steps |
+| `TRIAGE.md`, `triage.json` | The first look at the bundle's run (other runs in the logs are listed on one line, not read): build and risk flags, the process tree, the verdict (a scan's go/no-go and blocker count beside its status) and the failure that caused it, fault groups, native crashes, discovery, next steps |
 | `environment\` | Windows, Python, pywin32, UFT One and the ALM client; the edition in use (its license id, limit, dates and number of ALM projects, and each license file's store and status — never the licensee, a path or a signature); WER and LocalDumps settings; the WER reports and Application events 1000/1001 of the window; `doctor`'s read-only checks, without the `license` row, which names the licensee; dumps and `%TEMP%` leftovers counted, never opened |
 | `logs\` | The process logs of the window (§5) |
 | `run\run-1\` | The run folder's allow-listed files under their own relative paths: the journal, `migration_log.txt`, the breadcrumbs, the results and `crash_recovery\` |
@@ -1250,7 +1253,10 @@ waves or relaunched workers. The native crashes include those only Windows
 recorded — the WER reports and Application events of a Phoenix process no
 parent watched, such as the Migration Console itself — with whether a dump
 exists or LocalDumps could write one; crash reports of other programs (UFT, the
-ALM client) are counted apart. `--repo <checkout>` adds the code at the
+ALM client) are counted apart, and those from outside the run's time are
+listed on a line of their own as not related to it. A scan's no-go names what
+caused it (blockers, unresolved dependency edges, dependency cycles, or nothing
+assessed). `--repo <checkout>` adds the code at the
 customer's commit beside the failing frame and the commits that changed that
 file since; `--compare <older bundle>` lists the faults that went away or
 appeared after an upgrade; `--check-secret` asks for a value without showing it
