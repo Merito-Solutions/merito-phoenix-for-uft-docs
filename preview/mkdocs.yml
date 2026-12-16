@@ -62,7 +62,7 @@ extra:
   # true only for a --preview publish: noindex pages and a Preview banner.
   preview: true
   # A preview's branch, commit and publish time, shown in its banner.
-  preview_source: "branch feature/com-read-speed-and-bundle-privacy, commit 225bf6f, published 2026-12-16 00:45 UTC"
+  preview_source: "branch feature/com-read-speed-and-bundle-privacy, commit ec5855c, published 2026-12-16 01:48 UTC"
   generator: false
   social:
     - icon: fontawesome/solid/globe

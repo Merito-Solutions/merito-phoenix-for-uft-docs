@@ -5,7 +5,7 @@
 
 > [!WARNING]
 > **Preview — under review.** This is a pre-release preview of the Merito Phoenix for UFT
-> documentation, published from an unmerged change (branch feature/com-read-speed-and-bundle-privacy, commit 225bf6f, published 2026-12-16 00:45 UTC). It is not a
+> documentation, published from an unmerged change (branch feature/com-read-speed-and-bundle-privacy, commit ec5855c, published 2026-12-16 01:48 UTC). It is not a
 > release and may change or be withdrawn.
 
 
