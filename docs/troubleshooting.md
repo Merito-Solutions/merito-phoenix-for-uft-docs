@@ -514,11 +514,10 @@ folder.
 - **A test takes roughly 6-15 s longer per run than its VBScript baseline**
   when it calls a helper that walks every running process (a
   `GetObject("winmgmts:").InstancesOf("Win32_Process")` loop that reads `.Name`
-  on each returned object), about 4-12 s per call. This is expected after
-  conversion, and nothing fails. Change the **source** helper to a filtered
-  query — `ExecQuery("Select ... from Win32_Process where Name = '<exe>'")` —
-  before converting. See [limitations.md](limitations.md) § *A source helper
-  that scans every process runs slower after conversion*.
+  on each returned object), about 4-12 s per call, and nothing fails. The test
+  was converted before 1.6.1: convert it, and the function libraries it links,
+  again. See [limitations.md](limitations.md) § *A source helper that scans every
+  process runs slower when converted before 1.6.1*.
 
 ### "Blocked unsupported construct" / status `blocked` in the ALM pipeline
 The converter refuses to upload tests with unresolved blockers (fail-closed
@@ -1230,14 +1229,20 @@ function libraries (`alm_aom_work\`, `converted\`), the Migration Console's
 settings file, `.env` files, license files or memory dumps. ALM server, domain,
 project, user, test, folder and library names are replaced by tokens such as
 `project-1` and `test-3f9a2c`; after a scan of tests on disk, the libraries and
-data files it found and the folders it read from and wrote to are tokens too
-(`lib-3f9a2c.xlsx` keeps the extension), while UFT's own files such as
-`Script.mts` and `Default.xls` keep their names. A library's or data file's
-name is replaced wherever it appears, inside a longer word too: a function
-`Lib_Init` from a library `Lib.qfl` reads `lib-3f9a2c_Init`. Code quoted by a finding has
-its literals masked, apart from UFT's own Environment variable names, as in
+data files it found (a name with spaces too) and every folder on the way to them
+are tokens too (`lib-3f9a2c.xlsx` keeps the extension), apart from common folders
+such as `Desktop` or `Data`, while UFT's own files such as `Script.mts` and
+`Default.xls` keep their names. A library's or
+data file's name is replaced wherever it appears, inside a longer word too: a
+function `Lib_Init` from a library `Lib.qfl` reads `lib-3f9a2c_Init`. Code quoted
+by a finding, in its code line and in its reason and remediation, has its
+literals masked, apart from UFT's own Environment variable names, as in
 `Environment("TestDir")`, and standard COM class names, as in
-`CreateObject("VBScript.RegExp")`. The licensee of a Merito Phoenix for UFT license
+`CreateObject("VBScript.RegExp")`; the names of variables and functions in that
+code are kept. A path in a finding's reason has the same tokens as the path the
+scan recorded, and one it recorded nowhere else is cut (`C:\<path>`). In the
+text of a log, a path the scan recorded nowhere else can keep its folders' names:
+read the logs in the bundle before you send it if that matters to you. The licensee of a Merito Phoenix for UFT license
 is a token too (`licensee-1`), and so are the ALM projects a license names, even
 inside Phoenix's own sentences about the license. The file that maps the tokens back,
 `…KEEP-PRIVATE-names.json`, stays beside the zip on this PC. The environment

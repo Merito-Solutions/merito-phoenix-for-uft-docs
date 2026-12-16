@@ -2064,39 +2064,40 @@ their `Replay Warning` on a mandatory step. The grading difference itself is UFT
 engine behavior that Phoenix does not control; what is actionable is the
 detection method above.
 
-### A source helper that scans every process runs slower after conversion
+### A source helper that scans every process runs slower when converted before 1.6.1
 
 A VBScript helper that walks the **whole** process table — a "close process by
 name" helper that calls
 `GetObject("winmgmts:").InstancesOf("Win32_Process")` and reads `.Name` on every
-returned object — adds seconds to every call once converted. Nothing fails and
-no step result changes; the run is simply slower.
+returned object — added seconds to every call in a test converted by 1.6.0 or
+earlier. Nothing failed and no step result changed; the run was simply slower.
 
-Measured on the reference test set, the same 84 tests on the same host, VBScript
-baseline against the converted tests: the six tests that call such a helper
-once or twice each ran **6–15 s slower per run** (+15 s, +12 s, +10 s, +8 s,
-+7 s, +6 s), roughly 4–12 s per call, where their whole VBScript runs took
-1–8 s. The added time sits between the run's `Start Action` node and its first
-reported step, and the cost grows with the number of processes on the machine.
+**Fixed in 1.6.1:** the converted code looked up the name of each member it
+read by listing all the members of the object, which for a WMI object reads
+every property it has. It now asks for the one name. Walking 244 processes with
+the converted helpers took 7.4 s before and 0.2 s after, measured in Python
+outside UFT One. Other objects from `CreateObject` and `GetObject` gain in the
+same way: 4,000 calls on a `Scripting.Dictionary` took 0.7 s before and 0.1 s
+after.
 
-Two controls locate the cost in the loop rather than anywhere else: tests that
-**link** the same function library but never call the helper showed no change
-(so it is not library loading), and tests calling a sibling copy of the helper
-that asks WMI for the process **by name** —
-`ExecQuery("Select ... from Win32_Process where Name = '<exe>'")` — showed no
-change either. The cost therefore sits in the enumeration: one property read
-across a COM boundary for every process on the machine.
+A converted test keeps the code it was converted with: **convert the test, and
+the function libraries it links, again** with 1.6.1 or later to gain the speed.
+If you keep tests converted by an earlier version, a **source** helper that asks
+WMI for the process by name —
+`ExecQuery("Select ... from Win32_Process where Name = '<exe>'")` — avoids most
+of the cost.
 
-The conversion is faithful: it carries whichever form the source library has.
-If the run time matters, change the **source** helper to the filtered query
-before converting, and the cost disappears.
+With 1.6.0 and earlier, on the reference test set, the six tests that call such
+a helper once or twice each ran 6–15 s longer than their VBScript originals,
+roughly 4–12 s per call, growing with the number of processes on the machine.
 
 ### Run time on UFT 26.1 and 26.3
 
-The same 81 tests, the same host, final runs: the VBScript originals took
-979 s, the converted tests 1,076 s on UFT 26.1 and 1,149 s on UFT 26.3. Most of
-the difference from VBScript is the process-scanning helper above. On short
-tests UFT 26.3 adds about 0.6 s per test over 26.1; the cause is not isolated.
+The same 81 tests, the same host, final runs, converted before 1.6.1: the
+VBScript originals took 979 s, the converted tests 1,076 s on UFT 26.1 and
+1,149 s on UFT 26.3. Most of the difference from VBScript is the
+process-scanning helper above. On short tests UFT 26.3 adds about 0.6 s per test
+over 26.1; the cause is not isolated.
 
 ### UFT's Debug run mode slows converted tests far more than VBScript ones
 

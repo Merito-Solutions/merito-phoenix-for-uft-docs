@@ -153,10 +153,10 @@ model), [gui_field_guide.md](gui_field_guide.md) (console reference),
   from a skipped optional step is intended behavior and still passes after
   conversion. Fix the descriptors of a genuine false pass and re-baseline,
   or record it as a known baseline defect. When you compare durations,
-  allow for a source helper that scans every process: it runs seconds
-  slower after conversion without failing ([limitations.md](limitations.md)
-  § *A source helper that scans every process runs slower after
-  conversion*).
+  allow for a source helper that scans every process in tests converted
+  before 1.6.1: it runs seconds slower without failing
+  ([limitations.md](limitations.md) § *A source helper that scans every
+  process runs slower when converted before 1.6.1*).
 - Then compare failure points against that baseline: the pilot standard is
   *parity or better* (converted tests fail only where the VBS also fails, or
   later).
